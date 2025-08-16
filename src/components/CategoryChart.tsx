@@ -1,78 +1,84 @@
 import type { ExpenseCategory } from "../types/auth";
 
 interface CategoryChartProps {
-  categories: ExpenseCategory;
+  data: Record<string, number | string>; // Cambio: ahora acepta strings también
+  title: string;
 }
 
-export default function CategoryChart({ categories }: CategoryChartProps) {
-  const formatCurrency = (amount: string) => {
-    return new Intl.NumberFormat("en-US", {
-      style: "currency",
-      currency: "USD",
-    }).format(parseFloat(amount));
+export default function CategoryChart({ data, title }: CategoryChartProps) {
+  // Convertir el objeto de categorías a array para el gráfico
+  const chartData = Object.entries(data || {}).map(([category, amount]) => ({
+    category,
+    amount: typeof amount === "string" ? parseFloat(amount) : amount,
+  }));
+
+  if (!chartData || chartData.length === 0) {
+    return (
+      <div className="text-center py-8">
+        <p className="text-gray-500">No hay datos de categorías disponibles</p>
+      </div>
+    );
+  }
+
+  // Ordenar por monto descendente
+  const sortedData = chartData.sort((a, b) => b.amount - a.amount);
+
+  // Calcular el total para los porcentajes
+  const total = sortedData.reduce((sum, item) => sum + item.amount, 0);
+
+  // Generar colores dinámicos usando HSL
+  const generateColor = (index: number, total: number) => {
+    const hue = (index * 137.5) % 360; // Número áureo para distribución de colores
+    const saturation = 60 + (index % 20); // 60-80%
+    const lightness = 45 + (index % 15); // 45-60%
+    return `hsl(${hue}, ${saturation}%, ${lightness}%)`;
   };
-
-  const getCategoryColor = (index: number) => {
-    const colors = [
-      "bg-blue-500",
-      "bg-green-500",
-      "bg-yellow-500",
-      "bg-red-500",
-      "bg-purple-500",
-      "bg-pink-500",
-      "bg-indigo-500",
-      "bg-gray-500",
-    ];
-    return colors[index % colors.length];
-  };
-
-  const sortedCategories = Object.entries(categories).sort(
-    (a, b) => parseFloat(b[1]) - parseFloat(a[1])
-  );
-
-  const total = Object.values(categories).reduce(
-    (sum, amount) => sum + parseFloat(amount),
-    0
-  );
 
   return (
-    <div className="bg-white shadow rounded-lg p-6">
-      <h3 className="text-lg font-medium text-gray-900 mb-4">
-        Expenses by Category
-      </h3>
-
-      <div className="space-y-4">
-        {sortedCategories.map(([category, amount], index) => {
-          const percentage = ((parseFloat(amount) / total) * 100).toFixed(1);
-          const amountNum = parseFloat(amount);
+    <div className="space-y-4">
+      {/* Gráfico de barras */}
+      <div className="space-y-3">
+        {sortedData.map((item, index) => {
+          const percentage = total > 0 ? (item.amount / total) * 100 : 0;
+          const color = generateColor(index, sortedData.length);
 
           return (
-            <div key={category} className="flex items-center justify-between">
-              <div className="flex items-center space-x-3">
-                <div
-                  className={`w-4 h-4 rounded-full ${getCategoryColor(index)}`}
-                />
-                <span className="text-sm font-medium text-gray-700">
-                  {category}
+            <div key={item.category} className="space-y-2">
+              <div className="flex justify-between items-center">
+                <span className="text-sm font-medium text-gray-700 capitalize">
+                  {item.category}
                 </span>
+                <div className="flex items-center space-x-2">
+                  <span className="text-sm font-semibold text-gray-900">
+                    ${item.amount.toLocaleString()}
+                  </span>
+                  <span className="text-xs text-gray-500">
+                    ({percentage.toFixed(1)}%)
+                  </span>
+                </div>
               </div>
 
-              <div className="flex items-center space-x-4">
-                <div className="text-sm text-gray-500">
-                  {formatCurrency(amount)}
-                </div>
-                <div className="text-sm text-gray-400">{percentage}%</div>
+              {/* Barra de progreso */}
+              <div className="w-full bg-gray-200 rounded-full h-2">
+                <div
+                  className="h-2 rounded-full transition-all duration-300"
+                  style={{
+                    width: `${percentage}%`,
+                    backgroundColor: color,
+                  }}
+                />
               </div>
             </div>
           );
         })}
       </div>
 
-      <div className="mt-6 pt-4 border-t border-gray-200">
+      {/* Resumen */}
+      <div className="pt-4 border-t border-gray-200">
         <div className="flex justify-between items-center">
           <span className="text-sm font-medium text-gray-700">Total</span>
           <span className="text-lg font-bold text-gray-900">
-            {formatCurrency(total.toString())}
+            ${total.toLocaleString()}
           </span>
         </div>
       </div>

@@ -1,35 +1,34 @@
+import type { LoginCredentials, RegisterData } from "../types/auth";
 import type {
-  AuthResponse,
-  LoginCredentials,
-  RegisterCredentials,
-  User,
-  DashboardResponse,
-} from "../types/auth";
+  DashboardData,
+  FinancialGroup,
+  Strategy,
+  CreateGroupData,
+  AddUserData,
+  CreateExpenseData,
+  SharedExpense,
+} from "../types/financial";
 
-import { APP_CONFIG, API_ENDPOINTS } from "../config/constants";
-
-const API_BASE_URL = APP_CONFIG.API_BASE_URL;
+const API_BASE_URL = import.meta.env.PUBLIC_API_URL || "http://localhost:3000";
 
 class ApiService {
-  private async request<T>(
-    endpoint: string,
-    options: RequestInit = {}
-  ): Promise<T> {
-    const url = `${API_BASE_URL}${endpoint}`;
+  private getAuthHeaders(): HeadersInit {
+    let token: string | null = null;
 
-    const config: RequestInit = {
-      headers: {
-        "Content-Type": "application/json",
-        ...options.headers,
-      },
-      ...options,
+    // Solo acceder a localStorage si estamos en el navegador
+    if (typeof window !== "undefined") {
+      token = window.localStorage.getItem("authToken");
+    }
+
+    return {
+      "Content-Type": "application/json",
+      ...(token && { Authorization: `Bearer ${token}` }),
     };
+  }
 
-    const response = await fetch(url, config);
-
+  private async handleResponse<T>(response: Response): Promise<T> {
     if (!response.ok) {
       const errorData = await response.json().catch(() => ({}));
-      console.error("API: Request failed", errorData);
       throw new Error(
         errorData.message || `HTTP error! status: ${response.status}`
       );
@@ -38,15 +37,12 @@ class ApiService {
     return response.json();
   }
 
-  private getAuthHeaders(token: string) {
-    return {
-      Authorization: `Bearer ${token}`,
-    };
-  }
-
-  async login(credentials: LoginCredentials): Promise<AuthResponse> {
-    return this.request<AuthResponse>(API_ENDPOINTS.LOGIN, {
+  // Auth endpoints - Corregidos para usar Devise
+  async login(credentials: LoginCredentials) {
+    const url = `${API_BASE_URL}/users/sign_in`;
+    const response = await fetch(url, {
       method: "POST",
+      headers: this.getAuthHeaders(),
       body: JSON.stringify({
         user: {
           email: credentials.email,
@@ -54,40 +50,171 @@ class ApiService {
         },
       }),
     });
+
+    return this.handleResponse(response);
   }
 
-  async register(credentials: RegisterCredentials): Promise<AuthResponse> {
-    return this.request<AuthResponse>(API_ENDPOINTS.REGISTER, {
+  async register(data: RegisterData) {
+    const url = `${API_BASE_URL}/users/sign_up`;
+    const response = await fetch(url, {
       method: "POST",
+      headers: this.getAuthHeaders(),
       body: JSON.stringify({
         user: {
-          email: credentials.email,
-          password: credentials.password,
-          password_confirmation: credentials.password_confirmation,
+          email: data.email,
+          password: data.password,
+          password_confirmation: data.password_confirmation,
+          name: data.name,
         },
       }),
     });
+
+    return this.handleResponse(response);
   }
 
-  async logout(token: string): Promise<void> {
-    await this.request(API_ENDPOINTS.LOGOUT, {
+  // Dashboard
+  async getDashboard(): Promise<{ status: string; data: DashboardData }> {
+    const url = `${API_BASE_URL}/api/v1/dashboard`;
+    const response = await fetch(url, {
+      headers: this.getAuthHeaders(),
+    });
+
+    return this.handleResponse(response);
+  }
+
+  // Financial Groups
+  async getFinancialGroups(): Promise<{
+    status: string;
+    data: FinancialGroup[];
+  }> {
+    const url = `${API_BASE_URL}/api/v1/financial_groups`;
+    const response = await fetch(url, {
+      headers: this.getAuthHeaders(),
+    });
+
+    return this.handleResponse(response);
+  }
+
+  async getFinancialGroup(
+    id: number
+  ): Promise<{ status: string; data: { financial_group: FinancialGroup } }> {
+    const url = `${API_BASE_URL}/api/v1/financial_groups/${id}`;
+    const response = await fetch(url, {
+      headers: this.getAuthHeaders(),
+    });
+
+    return this.handleResponse(response);
+  }
+
+  async createFinancialGroup(
+    data: CreateGroupData
+  ): Promise<{ status: string; data: { financial_group: FinancialGroup } }> {
+    const url = `${API_BASE_URL}/api/v1/financial_groups`;
+    const response = await fetch(url, {
+      method: "POST",
+      headers: this.getAuthHeaders(),
+      body: JSON.stringify(data),
+    });
+
+    return this.handleResponse(response);
+  }
+
+  async updateFinancialGroup(
+    id: number,
+    data: Partial<CreateGroupData>
+  ): Promise<{ status: string; data: { financial_group: FinancialGroup } }> {
+    const url = `${API_BASE_URL}/api/v1/financial_groups/${id}`;
+    const response = await fetch(url, {
+      method: "PUT",
+      headers: this.getAuthHeaders(),
+      body: JSON.stringify(data),
+    });
+
+    return this.handleResponse(response);
+  }
+
+  async deleteFinancialGroup(
+    id: number
+  ): Promise<{ status: string; message: string }> {
+    const url = `${API_BASE_URL}/api/v1/financial_groups/${id}`;
+    const response = await fetch(url, {
       method: "DELETE",
-      headers: this.getAuthHeaders(token),
+      headers: this.getAuthHeaders(),
     });
+
+    return this.handleResponse(response);
   }
 
-  async getProfile(token: string): Promise<{ user: User }> {
-    return this.request<{ user: User }>(API_ENDPOINTS.PROFILE, {
-      method: "GET",
-      headers: this.getAuthHeaders(token),
+  async addUserToGroup(
+    groupId: number,
+    data: AddUserData
+  ): Promise<{ status: string; message: string }> {
+    const url = `${API_BASE_URL}/api/v1/financial_groups/${groupId}/add_user`;
+    const response = await fetch(url, {
+      method: "POST",
+      headers: this.getAuthHeaders(),
+      body: JSON.stringify(data),
     });
+
+    return this.handleResponse(response);
   }
 
-  async getDashboard(token: string): Promise<DashboardResponse> {
-    return this.request<DashboardResponse>(API_ENDPOINTS.DASHBOARD, {
-      method: "GET",
-      headers: this.getAuthHeaders(token),
+  async removeUserFromGroup(
+    groupId: number,
+    userId: number
+  ): Promise<{ status: string; message: string }> {
+    const url = `${API_BASE_URL}/api/v1/financial_groups/${groupId}/remove_user`;
+    const response = await fetch(url, {
+      method: "DELETE",
+      headers: this.getAuthHeaders(),
+      body: JSON.stringify({ user_id: userId }),
     });
+
+    return this.handleResponse(response);
+  }
+
+  // Strategies
+  async getStrategies(): Promise<{ status: string; data: Strategy[] }> {
+    const url = `${API_BASE_URL}/api/v1/strategies`;
+    const response = await fetch(url, {
+      headers: this.getAuthHeaders(),
+    });
+
+    return this.handleResponse(response);
+  }
+
+  async getStrategy(id: number): Promise<{ status: string; data: Strategy }> {
+    const url = `${API_BASE_URL}/api/v1/strategies/${id}`;
+    const response = await fetch(url, {
+      headers: this.getAuthHeaders(),
+    });
+
+    return this.handleResponse(response);
+  }
+
+  // Expenses
+  async createExpense(
+    data: CreateExpenseData
+  ): Promise<{ status: string; data: { expense: SharedExpense } }> {
+    const url = `${API_BASE_URL}/api/v1/expenses`;
+    const response = await fetch(url, {
+      method: "POST",
+      headers: this.getAuthHeaders(),
+      body: JSON.stringify(data),
+    });
+
+    return this.handleResponse(response);
+  }
+
+  async getGroupExpenses(
+    groupId: number
+  ): Promise<{ status: string; data: SharedExpense[] }> {
+    const url = `${API_BASE_URL}/api/v1/financial_groups/${groupId}/expenses`;
+    const response = await fetch(url, {
+      headers: this.getAuthHeaders(),
+    });
+
+    return this.handleResponse(response);
   }
 }
 

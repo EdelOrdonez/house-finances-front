@@ -1,81 +1,95 @@
 import { create } from "zustand";
-import { persist } from "zustand/middleware";
-import type { User, AuthState } from "../types/auth";
-import { useDashboardStore } from "./dashboardStore";
+import { apiService } from "../services/api";
+import type {
+  User,
+  LoginCredentials,
+  RegisterData,
+  DeviseAuthResponse,
+} from "../types/auth";
 
-interface AuthStore extends AuthState {
+interface AuthState {
+  user: User | null;
+  token: string | null;
+  isAuthenticated: boolean;
+  isLoading: boolean;
+  isHydrated: boolean;
+
+  // Actions
   login: (user: User, token: string) => void;
+  register: (data: RegisterData) => Promise<void>;
   logout: () => void;
   setLoading: (loading: boolean) => void;
+  setHydrated: (hydrated: boolean) => void;
+  initialize: () => void;
 }
 
-export const useAuthStore = create<AuthStore>()(
-  persist(
-    (set, get) => ({
-      user: null,
-      token: null,
-      isAuthenticated: false,
-      isLoading: false,
-      isHydrated: false,
+export const useAuthStore = create<AuthState>((set) => ({
+  user: null,
+  token: null,
+  isAuthenticated: false,
+  isLoading: false,
+  isHydrated: false,
 
-      login: (user: User, token: string) => {
-        console.log("AuthStore: Login called with", { user, token });
-
-        // Update state synchronously
-        set({
-          user,
-          token,
-          isAuthenticated: true,
-          isLoading: false,
-          isHydrated: true,
-        });
-
-        // Verify state was updated
-        const currentState = get();
-        console.log("AuthStore: State updated, current state:", {
-          user: currentState.user,
-          token: currentState.token,
-          isAuthenticated: currentState.isAuthenticated,
-          isHydrated: currentState.isHydrated,
-        });
-      },
-
-      logout: () => {
-        console.log("AuthStore: Logout called");
-
-        // Clear dashboard data when logging out
-        useDashboardStore.getState().clearData();
-
-        set({
-          user: null,
-          token: null,
-          isAuthenticated: false,
-          isLoading: false,
-          isHydrated: true,
-        });
-
-        console.log("AuthStore: Logout completed");
-      },
-
-      setLoading: (loading: boolean) => set({ isLoading: loading }),
-
-      setHydrated: (hydrated: boolean) => set({ isHydrated: hydrated }),
-    }),
-    {
-      name: "auth-storage",
-      partialize: (state) => ({
-        user: state.user,
-        token: state.token,
-        isAuthenticated: state.isAuthenticated,
-      }),
-      // Ensure state is hydrated before use
-      onRehydrateStorage: () => (state) => {
-        console.log("AuthStore: State rehydrated", state);
-        // Mark as hydrated when rehydration is complete
-        if (state) {
-          state.setHydrated(true);
-        }
-      },
+  initialize: () => {
+    if (typeof window !== "undefined") {
+      const token = window.localStorage.getItem("authToken");
+      if (token) {
+        set({ token, isAuthenticated: true, isHydrated: true });
+      } else {
+        set({ isHydrated: true });
+      }
     }
-  )
-);
+  },
+
+  login: (user: User, token: string) => {
+    if (typeof window !== "undefined") {
+      window.localStorage.setItem("authToken", token);
+    }
+    set({ user, token, isAuthenticated: true });
+  },
+
+  register: async (data: RegisterData) => {
+    set({ isLoading: true });
+    try {
+      const response: DeviseAuthResponse = await apiService.register(data);
+
+      // Extraer user y token de la respuesta de Devise
+      let user: User | null = null;
+      let token: string | null = null;
+
+      if (response.user) {
+        user = response.user;
+      } else if (response.data?.user) {
+        user = response.data.user;
+      }
+
+      if (response.token) {
+        token = response.token;
+      } else if (response.data?.token) {
+        token = response.data.token;
+      }
+
+      if (user && token) {
+        if (typeof window !== "undefined") {
+          window.localStorage.setItem("authToken", token);
+        }
+        set({ user, token, isAuthenticated: true, isLoading: false });
+      } else {
+        throw new Error("Respuesta de registro incompleta");
+      }
+    } catch (error) {
+      set({ isLoading: false });
+      throw error;
+    }
+  },
+
+  logout: () => {
+    if (typeof window !== "undefined") {
+      window.localStorage.removeItem("authToken");
+    }
+    set({ user: null, token: null, isAuthenticated: false });
+  },
+
+  setLoading: (loading: boolean) => set({ isLoading }),
+  setHydrated: (hydrated: boolean) => set({ isHydrated }),
+}));

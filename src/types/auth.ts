@@ -1,15 +1,9 @@
 export interface User {
   id: number;
   email: string;
-}
-
-export interface AuthResponse {
-  status: string;
-  message: string;
-  data: {
-    user: User;
-    token: string;
-  };
+  name: string;
+  created_at: string;
+  updated_at: string;
 }
 
 export interface LoginCredentials {
@@ -17,10 +11,32 @@ export interface LoginCredentials {
   password: string;
 }
 
-export interface RegisterCredentials {
+export interface RegisterData {
   email: string;
   password: string;
   password_confirmation: string;
+  name: string;
+}
+
+// Respuesta de Devise
+export interface DeviseAuthResponse {
+  status: string;
+  message: string;
+  data?: {
+    user: User;
+    token?: string;
+  };
+  user?: User;
+  token?: string;
+}
+
+// Respuesta de autenticación genérica
+export interface AuthResponse {
+  status: string;
+  data: {
+    user: User;
+    token: string;
+  };
 }
 
 export interface AuthState {

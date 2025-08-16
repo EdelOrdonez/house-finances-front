@@ -1,0 +1,12 @@
+---
+import Layout from "../layouts/Layout.astro";
+import Navigation from "../components/Navigation";
+import CreateGroupForm from "../components/CreateGroupForm";
+import AuthInitializer from "../components/AuthInitializer";
+---
+
+<Layout title="Crear Grupo - House Finances">
+  <AuthInitializer client:load />
+  <Navigation client:load />
+  <CreateGroupForm client:load />
+</Layout>

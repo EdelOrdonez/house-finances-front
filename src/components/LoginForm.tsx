@@ -4,7 +4,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { useAuthStore } from "../stores/authStore";
 import { apiService } from "../services/api";
-import type { LoginCredentials } from "../types/auth";
+import type { LoginCredentials, DeviseAuthResponse } from "../types/auth";
 
 const loginSchema = z.object({
   email: z.string().email("Invalid email address"),
@@ -29,15 +29,35 @@ export default function LoginForm() {
       setIsLoading(true);
       setError("");
 
-      const response = await apiService.login(data);
+      const response: DeviseAuthResponse = await apiService.login(data);
 
-      // Update auth store
-      login(response.data.user, response.data.token);
+      // Extraer user y token de la respuesta de Devise
+      let user = null;
+      let token = null;
 
-      // Wait a bit for state to sync, then redirect
-      setTimeout(() => {
-        window.location.replace("/dashboard");
-      }, 100);
+      if (response.user) {
+        user = response.user;
+      } else if (response.data?.user) {
+        user = response.data.user;
+      }
+
+      if (response.token) {
+        token = response.token;
+      } else if (response.data?.token) {
+        token = response.data.token;
+      }
+
+      if (user && token) {
+        // Update auth store
+        login(user, token);
+
+        // Wait a bit for state to sync, then redirect
+        setTimeout(() => {
+          window.location.replace("/dashboard");
+        }, 100);
+      } else {
+        throw new Error("Respuesta de login incompleta");
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Login failed");
     } finally {

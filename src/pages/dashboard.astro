@@ -1,21 +1,12 @@
 ---
 import Layout from "../layouts/Layout.astro";
+import AuthInitializer from "../components/AuthInitializer";
 import Navigation from "../components/Navigation";
-import ProtectedRoute from "../components/ProtectedRoute";
 import Dashboard from "../components/Dashboard";
 ---
 
 <Layout title="Dashboard - House Finances">
-  <ProtectedRoute client:load>
-    <Navigation client:load />
-
-    <main class="min-h-screen bg-gray-50">
-      <div class="max-w-7xl mx-auto py-6 sm:px-6 lg:px-8">
-        <div class="px-4 py-6 sm:px-0">
-          <h1 class="text-3xl font-bold text-gray-900 mb-8">Dashboard</h1>
-          <Dashboard client:load />
-        </div>
-      </div>
-    </main>
-  </ProtectedRoute>
+  <AuthInitializer client:load />
+  <Navigation client:load />
+  <Dashboard client:load />
 </Layout>

@@ -1,0 +1,12 @@
+---
+import Layout from "../layouts/Layout.astro";
+import Navigation from "../components/Navigation";
+import FinancialGroups from "../components/FinancialGroups";
+import AuthInitializer from "../components/AuthInitializer";
+---
+
+<Layout title="Mis Grupos - House Finances">
+  <AuthInitializer client:load />
+  <Navigation client:load />
+  <FinancialGroups client:load />
+</Layout>

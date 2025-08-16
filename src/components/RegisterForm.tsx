@@ -3,47 +3,46 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { useAuthStore } from "../stores/authStore";
-import { apiService } from "../services/api";
-import type { RegisterCredentials } from "../types/auth";
+import type { RegisterData } from "../types/auth";
 
 const registerSchema = z
   .object({
-    email: z.string().email("Invalid email address"),
-    password: z.string().min(6, "Password must be at least 6 characters"),
+    name: z.string().min(2, "El nombre debe tener al menos 2 caracteres"),
+    email: z.string().email("Dirección de email inválida"),
+    password: z
+      .string()
+      .min(6, "La contraseña debe tener al menos 6 caracteres"),
     password_confirmation: z.string(),
   })
   .refine((data) => data.password === data.password_confirmation, {
-    message: "Passwords don't match",
+    message: "Las contraseñas no coinciden",
     path: ["password_confirmation"],
   });
 
 export default function RegisterForm() {
   const [error, setError] = useState<string>("");
   const [isLoading, setIsLoading] = useState(false);
-  const { login } = useAuthStore();
+  const { register: registerUser } = useAuthStore();
 
   const {
     register,
     handleSubmit,
     formState: { errors },
-  } = useForm<RegisterCredentials>({
+  } = useForm<RegisterData>({
     resolver: zodResolver(registerSchema),
   });
 
-  const onSubmit = async (data: RegisterCredentials) => {
+  const onSubmit = async (data: RegisterData) => {
     try {
       setIsLoading(true);
       setError("");
 
-      const response = await apiService.register(data);
-      login(response.data.user, response.data.token);
+      await registerUser(data);
 
-      // Small delay to ensure state is updated before redirect
-      setTimeout(() => {
-        window.location.href = "/dashboard";
-      }, 100);
+      // Redirect to dashboard after successful registration
+      window.location.replace("/dashboard");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Registration failed");
+      setError(err instanceof Error ? err.message : "Error en el registro");
     } finally {
       setIsLoading(false);
     }
@@ -54,8 +53,11 @@ export default function RegisterForm() {
       <div className="max-w-md w-full space-y-8">
         <div>
           <h2 className="mt-6 text-center text-3xl font-extrabold text-gray-900">
-            Create your account
+            Crear cuenta
           </h2>
+          <p className="mt-2 text-center text-sm text-gray-600">
+            Únete a House Finances para gestionar tus finanzas
+          </p>
         </div>
 
         <form className="mt-8 space-y-6" onSubmit={handleSubmit(onSubmit)}>
@@ -68,16 +70,36 @@ export default function RegisterForm() {
           <div className="space-y-4">
             <div>
               <label
+                htmlFor="name"
+                className="block text-sm font-medium text-gray-700"
+              >
+                Nombre completo
+              </label>
+              <input
+                {...register("name")}
+                type="text"
+                className="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500"
+                placeholder="Tu nombre completo"
+              />
+              {errors.name && (
+                <p className="mt-1 text-sm text-red-600">
+                  {errors.name.message}
+                </p>
+              )}
+            </div>
+
+            <div>
+              <label
                 htmlFor="email"
                 className="block text-sm font-medium text-gray-700"
               >
-                Email address
+                Dirección de email
               </label>
               <input
                 {...register("email")}
                 type="email"
                 className="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500"
-                placeholder="Enter your email"
+                placeholder="tu@email.com"
               />
               {errors.email && (
                 <p className="mt-1 text-sm text-red-600">
@@ -91,13 +113,13 @@ export default function RegisterForm() {
                 htmlFor="password"
                 className="block text-sm font-medium text-gray-700"
               >
-                Password
+                Contraseña
               </label>
               <input
                 {...register("password")}
                 type="password"
                 className="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500"
-                placeholder="Enter your password"
+                placeholder="Mínimo 6 caracteres"
               />
               {errors.password && (
                 <p className="mt-1 text-sm text-red-600">
@@ -111,13 +133,13 @@ export default function RegisterForm() {
                 htmlFor="password_confirmation"
                 className="block text-sm font-medium text-gray-700"
               >
-                Confirm Password
+                Confirmar contraseña
               </label>
               <input
                 {...register("password_confirmation")}
                 type="password"
                 className="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500"
-                placeholder="Confirm your password"
+                placeholder="Repite tu contraseña"
               />
               {errors.password_confirmation && (
                 <p className="mt-1 text-sm text-red-600">
@@ -133,18 +155,18 @@ export default function RegisterForm() {
               disabled={isLoading}
               className="group relative w-full flex justify-center py-2 px-4 border border-transparent text-sm font-medium rounded-md text-white bg-blue-600 hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 disabled:opacity-50"
             >
-              {isLoading ? "Creating account..." : "Create account"}
+              {isLoading ? "Creando cuenta..." : "Crear cuenta"}
             </button>
           </div>
 
           <div className="text-center">
             <p className="text-sm text-gray-600">
-              Already have an account?{" "}
+              ¿Ya tienes una cuenta?{" "}
               <a
                 href="/login"
                 className="font-medium text-blue-600 hover:text-blue-500"
               >
-                Sign in
+                Inicia sesión
               </a>
             </p>
           </div>
